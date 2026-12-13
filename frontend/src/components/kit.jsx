@@ -97,10 +97,12 @@ export function Tabs({ tabs, value, onChange, label }) {
 
 export function Meter({ percent, target }) {
   const width = Math.max(0, Math.min(100, percent))
+  // When the fill animation passes the target line (0 to 1 of its run), so the line can react then.
+  const cross = target && width >= target ? 1 - Math.sqrt(1 - target / width) : 1
   return (
     <div className={`meter ${target && percent < target ? 'meter-low' : ''}`}>
       <span style={{ width: `${width}%` }} />
-      {target ? <i style={{ left: `${target}%` }} /> : null}
+      {target ? <i style={{ left: `${target}%`, '--cross': cross }} /> : null}
     </div>
   )
 }

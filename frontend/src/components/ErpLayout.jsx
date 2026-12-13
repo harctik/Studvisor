@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Sidebar from './Sidebar'
 import Header from './Header'
+import useReveal from '../lib/useReveal'
 
 export default function ErpLayout({ title, subtitle, actions, children }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const mainRef = useRef(null)
+  useReveal(mainRef)
 
   useEffect(() => {
     document.title = `${title} · Studvisor`
@@ -23,7 +26,7 @@ export default function ErpLayout({ title, subtitle, actions, children }) {
       {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
       <div className="app-body">
         <Header menuOpen={menuOpen} onMenu={() => setMenuOpen(true)} />
-        <main id="content" className="page">
+        <main id="content" className="page" ref={mainRef}>
           <div className="page-head">
             <div>
               <h1>{title}</h1>

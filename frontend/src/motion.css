@@ -1,0 +1,216 @@
+/*
+ * Motion, in the same ink, lime and flat edges as studvisor.css: things wipe, slide and snap
+ * rather than fade. Everything sits inside the no-preference query, so reduced motion gets none
+ * of it. Animations use "backwards" fill only: once finished, no transform or clip is left behind.
+ */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root {
+    --snap: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --pop: cubic-bezier(0.3, 1.5, 0.5, 1);
+    --run: 1.1s;
+  }
+
+  /* ---------- page entrance ---------- */
+
+  /* A lime marker stroke runs across the screen title and leaves it printed. */
+  .page-head h1 {
+    width: fit-content;
+    background: linear-gradient(var(--lime), var(--lime)) no-repeat right / 0 100%;
+    animation: title-marker 0.7s var(--snap) backwards;
+  }
+  .page-head p { animation: slide-right 0.45s var(--snap) 0.18s backwards; }
+  .page-head > .btn { animation: slide-left 0.45s var(--snap) 0.18s backwards; }
+
+  .nav-group a { position: relative; }
+  .nav-group a.active::after {
+    content: '';
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    width: 4px;
+    height: 16px;
+    margin-top: -8px;
+    border-radius: 4px;
+    background: var(--lime);
+    animation: grow-y 0.4s var(--pop) 0.1s backwards;
+  }
+
+  /* ---------- scroll reveals (see lib/useReveal.js) ---------- */
+
+  [data-reveal='wait']:not(:focus-within) { opacity: 0; }
+  [data-reveal='wait'] *, [data-reveal='wait'] *::after { animation-play-state: paused !important; }
+  /* Printed from the top down, with a lime edge that thins out as it lands. */
+  [data-reveal='in'] { animation: print-in 0.55s var(--snap) var(--d, 0ms) backwards; }
+
+  .stat dd { animation: rise 0.5s var(--snap) calc(var(--d, 0ms) + 0.12s) backwards; }
+  .stat:nth-child(2) dd { animation-delay: calc(var(--d, 0ms) + 0.18s); }
+  .stat:nth-child(3) dd { animation-delay: calc(var(--d, 0ms) + 0.24s); }
+  .stat:nth-child(n + 4) dd { animation-delay: calc(var(--d, 0ms) + 0.3s); }
+
+  .list > li, tbody tr { animation: slide-right 0.4s var(--snap) calc(var(--d, 0ms) + 0.1s) backwards; }
+  .list > li:nth-child(2), tbody tr:nth-child(2) { animation-delay: calc(var(--d, 0ms) + 0.15s); }
+  .list > li:nth-child(3), tbody tr:nth-child(3) { animation-delay: calc(var(--d, 0ms) + 0.2s); }
+  .list > li:nth-child(4), tbody tr:nth-child(4) { animation-delay: calc(var(--d, 0ms) + 0.25s); }
+  .list > li:nth-child(n + 5), tbody tr:nth-child(n + 5) { animation-delay: calc(var(--d, 0ms) + 0.3s); }
+
+  .date-tile, .rank-top, .badge-lime { animation: stamp 0.4s var(--pop) calc(var(--d, 0ms) + 0.25s) backwards; }
+  .month > .day { animation: stamp 0.3s var(--snap) backwards; }
+  .month > .day:nth-child(7n + 2) { animation-delay: 0.03s; }
+  .month > .day:nth-child(7n + 3) { animation-delay: 0.06s; }
+  .month > .day:nth-child(7n + 4) { animation-delay: 0.09s; }
+  .month > .day:nth-child(7n + 5) { animation-delay: 0.12s; }
+  .month > .day:nth-child(7n + 6) { animation-delay: 0.15s; }
+  .month > .day:nth-child(7n) { animation-delay: 0.18s; }
+
+  /* The attendance register fills in one recorded day at a time. */
+  .heat span { animation: stamp 0.3s var(--pop) calc(var(--d, 0ms) + min(var(--i, 0) * 9ms, 900ms)) backwards; }
+
+  /* ---------- signature: the attendance line ---------- */
+
+  /*
+   * The bar runs up to your figure. As it passes the required line, the line drops in and rings;
+   * if the bar stops short, the line lands afterwards and flashes red.
+   */
+  .hero-figure { animation: figure-up 0.7s var(--snap) calc(var(--d, 0ms) + 0.1s) backwards; }
+  .meter span {
+    transform-origin: left;
+    transition: width 0.4s var(--snap);
+    animation: meter-run var(--run) cubic-bezier(0.25, 0.46, 0.45, 0.94) calc(var(--d, 0ms) + 0.25s) backwards;
+  }
+  .meter i { animation: line-drop 0.4s var(--pop) calc(var(--d, 0ms) + 0.25s + var(--cross, 1) * var(--run)) backwards; }
+  .meter i::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 16px;
+    height: 16px;
+    margin: -8px 0 0 -8px;
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    box-shadow: 0 0 10px 2px var(--lime);
+    opacity: 0;
+    pointer-events: none;
+    animation: ring 0.7s ease-out calc(var(--d, 0ms) + 0.35s + var(--cross, 1) * var(--run));
+  }
+  .meter-low i::after { border-color: var(--bad); box-shadow: 0 0 10px 2px var(--bad); animation-iteration-count: 2; }
+
+  /* ---------- sign-in and standalone ---------- */
+
+  /* The two halves of the mark slide into each other. */
+  .login-art .mark-top, .standalone .mark-top { animation: from-right 0.8s var(--pop) 0.1s backwards; }
+  .login-art .mark-bottom, .standalone .mark-bottom { animation: from-left 0.8s var(--pop) 0.1s backwards; }
+  .login-art svg, .standalone svg { overflow: visible; }
+  .login-art { overflow: hidden; }
+  .login-art p { animation: wipe-right 0.8s var(--snap) 0.45s backwards; }
+  .login-main form > * { animation: slide-right 0.45s var(--snap) 0.15s backwards; }
+  .login-main form > :nth-child(2) { animation-delay: 0.2s; }
+  .login-main form > :nth-child(3) { animation-delay: 0.25s; }
+  .login-main form > :nth-child(4) { animation-delay: 0.3s; }
+  .login-main form > :nth-child(5) { animation-delay: 0.35s; }
+  .login-main form > :nth-child(n + 6) { animation-delay: 0.4s; }
+  .standalone > :not(.brand-tile) { animation: rise 0.45s var(--snap) 0.35s backwards; }
+
+  /* ---------- overlays and status ---------- */
+
+  .dialog[open] { animation: dialog-in 0.3s var(--pop); }
+  .dialog[open]::backdrop { animation: shade-in 0.25s ease-out; }
+  .scrim { animation: shade-in 0.2s ease-out; }
+  .chat { transform-origin: bottom right; animation: chat-in 0.3s var(--pop); }
+  .bubble-you { animation: slide-left 0.25s var(--snap) backwards; }
+  .bubble-bot { animation: slide-right 0.25s var(--snap) backwards; }
+  .notice { animation: print-in 0.35s var(--snap) backwards; }
+  .notice-bad[role='alert'] { animation: shake 0.4s ease-in-out; }
+
+  .loading::after {
+    content: '';
+    display: block;
+    width: 72px;
+    height: 3px;
+    margin-top: 8px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--ink) 40%, var(--lime) 0);
+    animation: scan 0.9s ease-in-out infinite alternate;
+  }
+
+  /* ---------- hover, press and focus ---------- */
+
+  .btn, .icon-btn, .tabs button, .chips button, .assistant-trigger {
+    transition: background-color 0.15s, color 0.15s, box-shadow 0.2s var(--snap), transform 0.15s var(--snap);
+  }
+  .btn:hover:not(:disabled), .chips button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 3px 0 var(--lime); }
+  .btn-primary:hover:not(:disabled), .assistant-trigger:hover { box-shadow: 0 0 0 2px var(--lime), 0 0 18px var(--lime); }
+  .assistant-trigger:hover { transform: translateY(-2px); }
+  .btn:active:not(:disabled), .icon-btn:active:not(:disabled), .tabs button:active, .chips button:active:not(:disabled), .assistant-trigger:active {
+    transform: scale(0.96);
+    box-shadow: none;
+  }
+  .tabs button:hover[aria-pressed='false'] { box-shadow: inset 0 -3px 0 var(--lime); }
+  .tabs button[aria-pressed='true'] { animation: stamp 0.25s var(--pop); }
+
+  input, select, textarea { transition: border-color 0.15s, box-shadow 0.2s var(--snap); }
+  input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--ink); box-shadow: 0 0 0 5px var(--lime); }
+
+  .nav-group a svg, .sign-out svg { transition: transform 0.2s var(--pop); }
+  .nav-group a:hover svg, .nav-group a:focus-visible svg, .sign-out:hover svg { transform: translateX(3px); }
+
+  .brand path { transition: transform 0.25s var(--pop); }
+  a.brand:hover .mark-top, a.brand:focus-visible .mark-top { transform: translateX(110px); }
+  a.brand:hover .mark-bottom, a.brand:focus-visible .mark-bottom { transform: translateX(-110px); }
+
+  /* A highlighter sweep under panel links. */
+  .panel-head a {
+    background: linear-gradient(var(--lime), var(--lime)) no-repeat left bottom / 0 45%;
+    transition: background-size 0.25s var(--snap);
+  }
+  .panel-head a:hover, .panel-head a:focus-visible { background-size: 100% 45%; }
+
+  .card, .hero-side a { transition: transform 0.2s var(--snap), box-shadow 0.2s var(--snap), border-color 0.2s; }
+  .card:hover, .card:focus-within, .hero-side a:hover, .hero-side a:focus-visible {
+    transform: translate(-2px, -2px);
+    border-color: var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+  .card:hover, .card:focus-within { box-shadow: 5px 5px 0 var(--lime), 5px 5px 0 1px var(--ink); }
+
+  tbody td, .panel-flush .list > li { transition: box-shadow 0.2s var(--snap); }
+  tbody tr:hover > td:first-child, .panel-flush .list > li:hover { box-shadow: inset 4px 0 0 var(--lime); }
+
+  .heat span { transition: transform 0.15s var(--pop); }
+  .heat span:hover { transform: scale(1.5); }
+
+  /* ---------- keyframes ---------- */
+
+  @keyframes title-marker {
+    0% { clip-path: inset(0 100% 0 0); background-position: left; background-size: 100% 100%; }
+    55% { clip-path: inset(0); background-position: right; background-size: 100% 100%; }
+    100% { clip-path: inset(0); background-position: right; background-size: 0 100%; }
+  }
+  @keyframes print-in {
+    from { clip-path: inset(0 0 100% 0); transform: translateY(14px); box-shadow: inset 0 5px 0 var(--lime); }
+    70% { box-shadow: inset 0 3px 0 var(--lime); }
+    to { clip-path: inset(0); }
+  }
+  @keyframes slide-right { from { transform: translateX(-14px); clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+  @keyframes slide-left { from { transform: translateX(14px); clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+  @keyframes wipe-right { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+  @keyframes rise { from { transform: translateY(70%); clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+  @keyframes figure-up { from { transform: translateY(45%); clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+  @keyframes stamp { from { transform: scale(0.4); opacity: 0; } }
+  @keyframes grow-y { from { transform: scaleY(0); } }
+  @keyframes meter-run { from { transform: scaleX(0); } }
+  @keyframes line-drop { from { transform: translateY(-9px) scaleY(1.8); opacity: 0; } }
+  @keyframes ring { from { transform: scale(0.3); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+  @keyframes from-right { from { transform: translateX(900px); } }
+  @keyframes from-left { from { transform: translateX(-900px); } }
+  @keyframes dialog-in { from { transform: translateY(18px) scale(0.96); box-shadow: 0 0 0 6px var(--lime); } }
+  @keyframes chat-in { from { transform: scale(0.7); opacity: 0; } }
+  @keyframes shade-in { from { opacity: 0; } }
+  @keyframes shake {
+    20% { transform: translateX(-7px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(2px); }
+  }
+  @keyframes scan { to { transform: translateX(72px); } }
+}
