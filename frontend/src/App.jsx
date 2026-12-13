@@ -29,6 +29,7 @@ import SyllabusPage from './pages/SyllabusPage'
 import TimetablePage from './pages/TimetablePage'
 import { getToken } from './utils/auth'
 import './studvisor.css'
+import './motion.css'
 
 // [path, page, context sent to the study assistant]
 const PAGES = [

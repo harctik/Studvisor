@@ -110,9 +110,9 @@ export default function AttendancePage() {
             {({ heatmap: days }) => (days.length ? (
               <>
                 <div className="heat">
-                  {days.map((d) => {
+                  {days.map((d, index) => {
                     const text = `${formatDate(d.date)}: ${d.present} of ${d.total} classes`
-                    return <span key={d.date} className={d.status} title={text} role="img" aria-label={text} />
+                    return <span key={d.date} style={{ '--i': index }} className={d.status} title={text} role="img" aria-label={text} />
                   })}
                 </div>
                 <div className="legend">
