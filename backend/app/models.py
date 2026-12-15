@@ -13,6 +13,14 @@ from backend.app.database import Base
 # CORE IDENTITY
 # ═══════════════════════════════════════════════════════════════════════════════
 
+class DemoState(Base):
+    """Marks a database that holds sample data, and when it was last filled."""
+    __tablename__ = "demo_state"
+
+    id = Column(Integer, primary_key=True)
+    seeded_at = Column(DateTime, nullable=False)
+
+
 class Student(Base):
     __tablename__ = "students"
 

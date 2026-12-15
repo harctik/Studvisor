@@ -1,41 +1,43 @@
 """
-Studvisor v2.0 — Main Application Factory
+Studvisor API application.
 """
 import logging
-import os
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import HTTPException as FastAPIHTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from slowapi.util import get_remote_address
+
+from backend.core.config import get_settings
+from backend.core.ratelimit import DefaultLimitMiddleware, limiter, too_many_requests
 
 logger = logging.getLogger("Studvisor.app")
 
-# ── Rate Limiter ─────────────────────────────────────────────────────────────
-limiter = Limiter(key_func=get_remote_address, default_limits=["200/minute"])
-
 app = FastAPI(
-    title="Studvisor — Unified Campus Intelligence Platform",
-    description="AI-powered Student ERP with multi-role auth, predictive analytics, gamification, and 80+ endpoints",
+    title="Studvisor API",
+    description="Attendance, marks, fees and campus services for students, faculty and admins.",
     version="2.0.0",
 )
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+
+app.add_exception_handler(RateLimitExceeded, too_many_requests)
 
 # ── Middleware ────────────────────────────────────────────────────────────────
 from backend.app.middleware import RequestLoggingMiddleware, SecurityHeadersMiddleware
 from backend.middleware.audit_log import AuditLogMiddleware
 from backend.middleware.role_guard import RoleGuardMiddleware
 
+# The last one added runs first, so the limiter sits closest to the routes and
+# its replies still get the CORS and security headers.
+app.add_middleware(DefaultLimitMiddleware)
 app.add_middleware(AuditLogMiddleware)
 app.add_middleware(RoleGuardMiddleware)
 app.add_middleware(RequestLoggingMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 
-cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://localhost:3000").split(",")
+cors_origins = [origin.strip().rstrip("/") for origin in get_settings().CORS_ORIGINS.split(",") if origin.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=cors_origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 # ── Database ─────────────────────────────────────────────────────────────────
@@ -121,7 +123,7 @@ async def global_exception_handler(request: Request, exc: Exception):
 # ── Root & Health ────────────────────────────────────────────────────────────
 @app.get("/")
 def root():
-    return {"success": True, "message": "Studvisor v2.0 — Unified Campus Intelligence Platform", "version": "2.0.0"}
+    return {"success": True, "message": "Studvisor API", "version": "2.0.0"}
 
 @app.get("/health")
 def health():

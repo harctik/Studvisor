@@ -1,27 +1,29 @@
-"""Chat routes — wired to the AI chatbot engine with history and streaming."""
+"""Chat routes: replies from the student's records, with history and streaming."""
 import json
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.app.chatbot import detect_emotion, process_chat
 from backend.app.database import get_db
 from backend.app.models import ChatHistory
+from backend.core.ratelimit import chat_limit, limiter
 from backend.core.security import get_current_student
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
 
 class ChatInput(BaseModel):
-    query: str
-    context_page: Optional[str] = None
+    query: str = Field(min_length=1, max_length=2000)
+    context_page: Optional[str] = Field(default=None, max_length=40)
 
 
 @router.post("/")
-def chat(data: ChatInput, student=Depends(get_current_student), db: Session = Depends(get_db)):
+@limiter.limit(chat_limit)
+def chat(data: ChatInput, request: Request, student=Depends(get_current_student), db: Session = Depends(get_db)):
     """Answer a question from the student's records."""
     response = process_chat(db, student, data.query)
     # Save to history
@@ -32,7 +34,8 @@ def chat(data: ChatInput, student=Depends(get_current_student), db: Session = De
 
 
 @router.post("/stream")
-async def chat_stream(data: ChatInput, student=Depends(get_current_student), db: Session = Depends(get_db)):
+@limiter.limit(chat_limit)
+async def chat_stream(data: ChatInput, request: Request, student=Depends(get_current_student), db: Session = Depends(get_db)):
     """The same reply as server-sent events."""
     response = process_chat(db, student, data.query)
     db.add(ChatHistory(student_id=student.id, query=data.query, response=response,

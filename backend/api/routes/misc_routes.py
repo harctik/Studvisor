@@ -2,7 +2,7 @@
 from collections import defaultdict
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.app.database import get_db
@@ -43,8 +43,8 @@ def bunk_alerts(student=Depends(get_current_student), db: Session = Depends(get_
 anon_chat_router = APIRouter(prefix="/anon", tags=["Anonymous"])
 
 class AnonPostCreate(BaseModel):
-    content: str
-    category: str = "general"
+    content: str = Field(min_length=3, max_length=1000)
+    category: str = Field(default="general", max_length=30)
 
 @anon_chat_router.get("/posts")
 def list_posts(_=Depends(get_current_user), db: Session = Depends(get_db)):

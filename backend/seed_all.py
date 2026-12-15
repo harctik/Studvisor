@@ -20,6 +20,7 @@ from datetime import date, datetime, time, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from dotenv import load_dotenv
 from sqlalchemy import insert, text
 from sqlalchemy.orm import Session
 
@@ -36,6 +37,7 @@ from backend.app.models import (
     Attendance,
     BookIssue,
     Complaint,
+    DemoState,
     Event,
     EventRSVP,
     ExamSchedule,
@@ -597,6 +599,8 @@ def seed(db: Session, today: date | None = None, passwords: dict | None = None) 
     _community(db, rng, cal, demo, others)
     _recognition(db, cal, demo)
     _academic_calendar(db, cal)
+    # Lets the public demo know this data may be erased and rebuilt
+    db.merge(DemoState(id=1, seeded_at=datetime.now(timezone.utc).replace(tzinfo=None)))
     db.flush()
     return {role: passwords[role] for role in generated}
 
@@ -614,6 +618,7 @@ def wipe(db: Session) -> None:
 
 
 def main() -> None:
+    load_dotenv()
     parser = argparse.ArgumentParser(description="Fill the database with sample data.")
     parser.add_argument("--reset", action="store_true", help="delete every row first")
     args = parser.parse_args()
