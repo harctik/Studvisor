@@ -59,7 +59,6 @@ from backend.api.routes import (
     calendar_router,
     campus_router,
     chat_router,
-    chat_stream_router,
     complaint_router,
     courses_router,
     documents_router,
@@ -101,7 +100,7 @@ ALL_ROUTERS = [
     notes_router, poll_router, event_router, announcement_router,
     faculty_router, lost_found_router, achievement_router, leaderboard_router,
     placement_router, courses_router, internships_router, campus_router,
-    websocket_router, chat_stream_router, export_router, admin_analytics_router,
+    websocket_router, export_router, admin_analytics_router,
     search_router, peer_matching_router,
     ai_engine_router,
 ]

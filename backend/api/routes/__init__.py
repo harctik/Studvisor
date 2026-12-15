@@ -7,7 +7,6 @@ from .chat import router as chat_router
 from .extended_routes import (
     admin_analytics_router,
     campus_router,
-    chat_stream_router,
     courses_router,
     export_router,
     internships_router,
@@ -55,6 +54,6 @@ __all__ = [
     "notes_router", "poll_router", "event_router", "announcement_router",
     "faculty_router", "lost_found_router", "achievement_router", "leaderboard_router",
     "placement_router", "courses_router", "internships_router", "campus_router",
-    "websocket_router", "chat_stream_router", "export_router", "admin_analytics_router",
+    "websocket_router", "export_router", "admin_analytics_router",
     "search_router", "peer_matching_router",
 ]

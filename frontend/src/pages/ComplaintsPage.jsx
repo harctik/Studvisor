@@ -22,8 +22,8 @@ function NewComplaint({ onClose, onSent }) {
     setProblem(null)
     try {
       const result = await createComplaint({ ...form, title: form.title.trim(), description: form.description.trim() })
-      const raised = result.ai_urgency_assigned && result.ai_urgency_assigned !== form.urgency
-      onSent(raised ? `Complaint sent. The server set its urgency to ${result.ai_urgency_assigned}.` : 'Complaint sent.')
+      const raised = result.urgency && result.urgency !== form.urgency
+      onSent(raised ? `Complaint sent. The server set its urgency to ${result.urgency}.` : 'Complaint sent.')
     } catch (error) {
       setProblem(errorMessage(error))
       setSending(false)

@@ -1,9 +1,9 @@
 """All campus feature routes in one file — complaints, notifications, merit, timetable, analytics, assignments, exams, syllabus, notes, polls, events, announcements, faculty, lost-found, achievements, leaderboard."""
 from collections import defaultdict
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -30,7 +30,13 @@ from backend.app.models import (
     SyllabusTopic,
     TimetableSlot,
 )
-from backend.core.security import get_current_student, get_current_user, require_role
+from backend.core.periods import PERIODS
+from backend.core.security import (
+    get_current_student,
+    get_current_user,
+    get_optional_student_id,
+    require_role,
+)
 
 # Create all routers
 complaint_router = APIRouter(prefix="/complaints", tags=["Complaints"])
@@ -49,16 +55,16 @@ faculty_router = APIRouter(prefix="/faculty", tags=["Faculty Directory"])
 lost_found_router = APIRouter(prefix="/lost-found", tags=["Lost & Found"])
 achievement_router = APIRouter(prefix="/achievements", tags=["Achievements"])
 leaderboard_router = APIRouter(prefix="/leaderboard", tags=["Leaderboard"])
-peer_matching_router = APIRouter(prefix="/peer-matching", tags=["AI Peer Matching"])
+peer_matching_router = APIRouter(prefix="/peer-matching", tags=["Peer Matching"])
 
 # ─── PEER MATCHING ──────────────────────────────────────────────────────────
 @peer_matching_router.get("/matches")
 async def find_matches(student=Depends(get_current_student), db: Session = Depends(get_db)):
-    """AI matches student with others who are strong in subjects where this student is weak."""
+    """Students who score well in the subjects where this student averages under 50%."""
     from backend.app.models import Mark, Subject
 
-    # Find student's weak subjects (avg < 50)
-    marks = db.query(Mark).filter(Mark.student_id == student.id).all()
+    # Weak subjects: published marks averaging under 50%
+    marks = db.query(Mark).filter(Mark.student_id == student.id, Mark.published.is_(True)).all()
     subject_marks = defaultdict(list)
     for m in marks:
         subject_marks[m.subject_id].append(m.marks_obtained / m.max_marks * 100)
@@ -80,7 +86,7 @@ async def find_matches(student=Depends(get_current_student), db: Session = Depen
 
         strong_students = db.query(Student.full_name, Student.department, func.avg(Mark.marks_obtained/Mark.max_marks*100).label("avg_score"))\
             .join(Mark, Mark.student_id == Student.id)\
-            .filter(Mark.subject_id == subj.id, Student.id != student.id)\
+            .filter(Mark.subject_id == subj.id, Mark.published.is_(True), Student.id != student.id)\
             .group_by(Student.id)\
             .having(func.avg(Mark.marks_obtained/Mark.max_marks*100) >= 80)\
             .limit(3).all()
@@ -103,17 +109,17 @@ def list_complaints(student=Depends(get_current_student), db: Session = Depends(
     return {"complaints": [{"id": c.id, "title": c.title, "category": c.category, "urgency": c.urgency, "status": c.status, "response": c.admin_response} for c in items]}
 
 class ComplaintCreate(BaseModel):
-    title: str
-    description: str
-    category: str = "general"
-    urgency: str = "Medium"
+    title: str = Field(min_length=3, max_length=160)
+    description: str = Field(min_length=3, max_length=2000)
+    category: str = Field(default="general", max_length=40)
+    urgency: Literal["Low", "Medium", "High"] = "Medium"
 
 @complaint_router.post("/")
 def create_complaint(data: ComplaintCreate, student=Depends(get_current_student), db: Session = Depends(get_db)):
     from backend.services.sentiment_service import sentiment_service
     analysis = sentiment_service.analyze(data.description)
 
-    # Auto-escalate if sentiment is highly negative or contains toxic keywords
+    # A strongly negative description raises the urgency
     urgency = data.urgency
     if analysis["sentiment"] == "Negative" and analysis["score"] > 0.8:
         urgency = "High"
@@ -124,11 +130,10 @@ def create_complaint(data: ComplaintCreate, student=Depends(get_current_student)
         description=data.description,
         category=data.category,
         urgency=urgency,
-        # Store sentiment metadata if possible (need column)
     )
     db.add(c)
     db.commit()
-    return {"message": "Complaint submitted", "id": c.id, "ai_urgency_assigned": urgency}
+    return {"message": "Complaint submitted", "id": c.id, "urgency": urgency}
 
 # ─── NOTIFICATIONS ───────────────────────────────────────────────────────────
 @notification_router.get("/")
@@ -150,12 +155,13 @@ def get_timetable(student=Depends(get_current_student), db: Session = Depends(ge
     for s in slots:
         subj = db.query(Subject).filter(Subject.id == s.subject_id).first()
         fac = db.query(Faculty).filter(Faculty.id == s.faculty_id).first()
-        result.append({"day": s.day, "hour": s.hour, "subject": subj.name if subj else "?", "code": subj.code if subj else "?", "faculty": fac.name if fac else "?", "room": s.room})
+        start, end = PERIODS.get(s.hour, (None, None))
+        result.append({"day": s.day, "hour": s.hour, "start": start, "end": end, "subject": subj.name if subj else "?", "code": subj.code if subj else "?", "faculty": fac.name if fac else "?", "room": s.room})
     return {"timetable": result}
 
 @timetable_router.post("/generate")
 def generate_timetable(semester: int, section: str, _=Depends(require_role("admin")), db: Session = Depends(get_db)):
-    """Admin triggers AI timetable generation for a section."""
+    """Build a section's timetable without teacher or room clashes."""
     from backend.services.timetable_service import conflict_resolver
     count = conflict_resolver.generate_timetable(db, semester, section)
     return {"message": f"Successfully generated {count} slots for {section} (Semester {semester})"}
@@ -163,7 +169,7 @@ def generate_timetable(semester: int, section: str, _=Depends(require_role("admi
 # ─── ANALYTICS ───────────────────────────────────────────────────────────────
 @analytics_router.get("/predict-cgpa")
 def predict_cgpa(target_pct: float = 80, student=Depends(get_current_student), db: Session = Depends(get_db)):
-    from backend.api.routes.gpa import percentage_to_grade
+    from backend.services.gpa_service import percentage_to_grade
     grade = percentage_to_grade(target_pct)
     return {"target_percentage": target_pct, "projected_grade": grade["letter"], "projected_grade_point": grade["point"], "note": f"If you score {target_pct}% in all remaining subjects"}
 
@@ -233,12 +239,15 @@ def rate_note(nid: int, helpful: bool = True, _=Depends(get_current_user), db: S
 
 # ─── POLLS ───────────────────────────────────────────────────────────────────
 @poll_router.get("/")
-def list_polls(db: Session = Depends(get_db)):
+def list_polls(student_id: Optional[int] = Depends(get_optional_student_id), db: Session = Depends(get_db)):
     polls = db.query(Poll).order_by(Poll.created_at.desc()).limit(20).all()
+    voted = {}
+    if student_id:
+        voted = {v.poll_id: v.option_id for v in db.query(PollVote).filter(PollVote.student_id == student_id).all()}
     result = []
     for p in polls:
         options = db.query(PollOption).filter(PollOption.poll_id == p.id).all()
-        result.append({"id": p.id, "question": p.question, "options": [{"id": o.id, "text": o.option_text, "votes": o.vote_count} for o in options]})
+        result.append({"id": p.id, "question": p.question, "voted_option_id": voted.get(p.id), "options": [{"id": o.id, "text": o.option_text, "votes": o.vote_count} for o in options]})
     return {"polls": result}
 
 @poll_router.post("/{pid}/vote")
@@ -254,11 +263,16 @@ def vote(pid: int, option_id: int, student=Depends(get_current_student), db: Ses
 
 # ─── EVENTS ──────────────────────────────────────────────────────────────────
 @event_router.get("/")
-def list_events(db: Session = Depends(get_db)):
-    return {"events": [{"id": e.id, "title": e.title, "description": e.description, "date": e.event_date, "venue": e.venue} for e in db.query(Event).order_by(Event.event_date.desc()).all()]}
+def list_events(student_id: Optional[int] = Depends(get_optional_student_id), db: Session = Depends(get_db)):
+    going = set()
+    if student_id:
+        going = {r.event_id for r in db.query(EventRSVP).filter(EventRSVP.student_id == student_id).all()}
+    return {"events": [{"id": e.id, "title": e.title, "description": e.description, "date": e.event_date, "venue": e.venue, "rsvped": e.id in going} for e in db.query(Event).order_by(Event.event_date.desc()).all()]}
 
 @event_router.post("/{eid}/rsvp")
 def rsvp(eid: int, student=Depends(get_current_student), db: Session = Depends(get_db)):
+    if not db.query(Event).filter(Event.id == eid).first():
+        raise HTTPException(404, "Event not found")
     if db.query(EventRSVP).filter(EventRSVP.event_id == eid, EventRSVP.student_id == student.id).first():
         raise HTTPException(400, "Already RSVP'd")
     db.add(EventRSVP(event_id=eid, student_id=student.id))
@@ -281,11 +295,11 @@ def list_lost_found(db: Session = Depends(get_db)):
     return {"items": [{"id": i.id, "item": i.item_name, "description": i.description, "type": i.type, "location": i.location, "status": i.status, "date": str(i.created_at)} for i in db.query(LostFound).order_by(LostFound.created_at.desc()).limit(30).all()]}
 
 class LostFoundCreate(BaseModel):
-    item_name: str
-    description: Optional[str] = None
-    category: Optional[str] = None
-    type: str = "lost"
-    location: Optional[str] = None
+    item_name: str = Field(min_length=2, max_length=120)
+    description: Optional[str] = Field(default=None, max_length=1000)
+    category: Optional[str] = Field(default=None, max_length=40)
+    type: Literal["lost", "found"] = "lost"
+    location: Optional[str] = Field(default=None, max_length=120)
 
 @lost_found_router.post("/")
 def report_item(data: LostFoundCreate, student=Depends(get_current_student), db: Session = Depends(get_db)):

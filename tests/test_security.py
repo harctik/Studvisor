@@ -152,7 +152,6 @@ def test_websocket_rejects_everyone_else(first_frame):
         ("get", "/anon/posts"),
         ("get", "/notes/"),
         ("post", "/notes/1/rate"),
-        ("post", "/chat-stream/"),
         ("get", "/search/?q=an"),
         ("get", "/leaderboard/"),
         ("get", "/faculty/directory"),
@@ -170,7 +169,6 @@ def test_signed_in_student_can_use_those_routes():
     for path in ["/anon/posts", "/notes/", "/search/?q=an", "/leaderboard/", "/faculty/directory"]:
         assert client.get(path, headers=student).status_code == 200, path
     assert client.post(f"/notes/{note_id}/rate", headers=student).status_code == 200
-    assert client.post("/chat-stream/?query=hi", headers=student).status_code == 200
 
 
 def test_anonymous_posts_never_identify_the_author(tmp_path, monkeypatch):

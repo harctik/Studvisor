@@ -9,6 +9,7 @@ from backend.app.models import BookIssue, LibraryBook
 from backend.core.security import get_current_student
 
 router = APIRouter(prefix="/library", tags=["Library"])
+OPEN_LOANS = ["Issued", "Overdue"]
 
 @router.get("/catalog")
 def catalog(q: str = None, db: Session = Depends(get_db)):
@@ -19,17 +20,19 @@ def catalog(q: str = None, db: Session = Depends(get_db)):
 
 @router.get("/my-books")
 def my_books(student=Depends(get_current_student), db: Session = Depends(get_db)):
-    issues = db.query(BookIssue).filter(BookIssue.student_id == student.id, BookIssue.status.in_(["Issued", "Overdue"])).all()
+    issues = db.query(BookIssue).filter(BookIssue.student_id == student.id, BookIssue.status.in_(OPEN_LOANS)).order_by(BookIssue.due_date).all()
     result = []
     for i in issues:
         book = db.query(LibraryBook).filter(LibraryBook.id == i.book_id).first()
-        result.append({"issue_id": i.id, "title": book.title if book else "?", "issue_date": i.issue_date, "due_date": i.due_date, "status": i.status, "fine": i.fine_amount})
+        result.append({"issue_id": i.id, "book_id": i.book_id, "title": book.title if book else "?", "issue_date": i.issue_date, "due_date": i.due_date, "status": i.status, "fine": i.fine_amount})
     return {"issued_books": result}
 
 @router.post("/issue/{book_id}")
 def issue_book(book_id: int, student=Depends(get_current_student), db: Session = Depends(get_db)):
     book = db.query(LibraryBook).filter(LibraryBook.id == book_id).first()
     if not book: raise HTTPException(404, "Book not found")
+    held = db.query(BookIssue).filter(BookIssue.book_id == book_id, BookIssue.student_id == student.id, BookIssue.status.in_(OPEN_LOANS)).first()
+    if held: raise HTTPException(400, "You already have this book")
     if book.available_copies <= 0: raise HTTPException(400, "No copies available")
     today = datetime.now().strftime("%Y-%m-%d")
     due = (datetime.now() + timedelta(days=14)).strftime("%Y-%m-%d")
@@ -42,6 +45,7 @@ def issue_book(book_id: int, student=Depends(get_current_student), db: Session =
 def return_book(issue_id: int, student=Depends(get_current_student), db: Session = Depends(get_db)):
     issue = db.query(BookIssue).filter(BookIssue.id == issue_id, BookIssue.student_id == student.id).first()
     if not issue: raise HTTPException(404, "Not found")
+    if issue.status not in OPEN_LOANS: raise HTTPException(400, "This book is already returned")
     issue.status = "Returned"
     issue.return_date = datetime.now().strftime("%Y-%m-%d")
     book = db.query(LibraryBook).filter(LibraryBook.id == issue.book_id).first()
