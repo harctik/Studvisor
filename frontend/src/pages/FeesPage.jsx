@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import ErpLayout from '../components/ErpLayout'
-import { Badge, Empty, Load, Panel, Stats, Table, Tabs } from '../components/kit'
+import { Empty, Load, Meter, Panel, Stamp, Stats, Table, Tabs } from '../components/kit'
 import { formatDate, money } from '../lib/format'
 import useApi from '../lib/useApi'
 import { fetchFeeSummary, fetchMyFees, fetchPaymentHistory } from '../services/api'
@@ -17,12 +17,20 @@ export default function FeesPage() {
     <ErpLayout title="Fees" subtitle="What is due and what you have paid. Online payment isn't available here.">
       <Load state={summary}>
         {(s) => (
+          <>
           <Stats items={[
             { label: 'Total fees', value: money(s.total_due) },
             { label: 'Paid', value: money(s.total_paid), tone: 'good' },
             { label: 'Pending', value: money(s.pending), tone: s.pending > 0 ? 'warn' : undefined },
             { label: 'Overdue items', value: s.overdue_count, tone: s.overdue_count ? 'bad' : undefined },
           ]} />
+          {s.total_due > 0 && (
+            <div className="paid-bar">
+              <Meter percent={(s.total_paid / s.total_due) * 100} label="Share of fees paid" />
+              <p className="meta">{money(s.total_paid)} paid of {money(s.total_due)}. {s.pending > 0 ? `${money(s.pending)} still to pay.` : 'Nothing left to pay.'}</p>
+            </div>
+          )}
+          </>
         )}
       </Load>
 
@@ -42,7 +50,7 @@ export default function FeesPage() {
                   { label: 'Amount', numeric: true, cell: (f) => money(f.due) },
                   { label: 'Paid', numeric: true, cell: (f) => money(f.paid) },
                   { label: 'Remaining', numeric: true, cell: (f) => money(f.remaining) },
-                  { label: 'Status', cell: (f) => <Badge tone={tone(f.status)}>{f.status}</Badge> },
+                  { label: 'Status', cell: (f) => <Stamp tone={tone(f.status)} className="stamp-quiet">{f.status}</Stamp> },
                 ]}
               />
             )}

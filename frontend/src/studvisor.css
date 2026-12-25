@@ -307,6 +307,9 @@ td.num, th.num { text-align: right; }
 .stamp-bad { color: var(--bad); }
 .stamp-warn { color: var(--warn); }
 .stamp-lg { padding: 6px 16px; font-size: 1.15rem; }
+.stamp-quiet { padding: 1px 9px; font-size: 0.75rem; letter-spacing: 0.1em; }
+.paid-bar { display: grid; gap: 8px; max-width: 560px; }
+.paid-bar .meter { height: 12px; }
 .on-lime .stamp { box-shadow: inset 0 0 0 2px var(--lime), inset 0 0 0 3px currentColor; }
 
 /* ---------- dashboard ---------- */
@@ -354,6 +357,15 @@ td.num, th.num { text-align: right; }
 
 /* ---------- timetable and calendar ---------- */
 
+.day-view { display: none; padding: 16px; }
+.day-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+.day-tabs button { flex: 1; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-weight: 700; }
+.day-tabs button[aria-selected='true'] { border-color: var(--ink); background: var(--ink); color: var(--lime); }
+.day-tabs .is-today:not([aria-selected='true']) { background: var(--lime-soft); }
+.periods { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
+.periods li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: start; }
+.period-hour { padding-top: 12px; color: var(--muted); font-size: 0.8rem; font-weight: 700; }
+.periods .slot { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); border-left: 4px solid var(--lime); background: var(--surface); }
 .week th:first-child, .week td:first-child { width: 110px; }
 .week td { vertical-align: top; min-width: 118px; border-right: 1px solid var(--line); }
 .week th { text-align: left; }
@@ -372,6 +384,15 @@ td.num, th.num { text-align: right; }
 .month .day-today b { align-self: flex-start; padding: 0 7px; border-radius: 99px; background: var(--ink); color: var(--lime); }
 .day small { font-size: 0.75rem; line-height: 1.25; overflow-wrap: anywhere; }
 .day .holiday { padding: 2px 5px; border-radius: 5px; background: var(--lime); font-weight: 600; }
+.day .mark { padding: 2px 5px; border-radius: 5px; border-left: 3px solid var(--ink); background: var(--bg, #f4f4ee); font-weight: 600; }
+.mark-exam { border-left-color: var(--bad) !important; }
+.mark-event { border-left-color: var(--good) !important; }
+.mark-fee { border-left-color: #d99a12 !important; }
+.mark-work { border-left-color: var(--ink) !important; }
+i.key.mark-exam { background: var(--bad); }
+i.key.mark-event { background: var(--good); }
+i.key.mark-fee { background: #d99a12; }
+i.key.mark-work { background: var(--ink); }
 .day-full { box-shadow: inset 0 -4px 0 var(--good); }
 .day-partial { box-shadow: inset 0 -4px 0 #d99a12; }
 .day-absent { box-shadow: inset 0 -4px 0 var(--bad); }
@@ -509,6 +530,11 @@ tr.is-me td { background: var(--lime-soft); }
   .panel-flush table.stackable td:first-child, .panel-flush table.stackable td:last-child { padding-inline: 0; }
 }
 
+@media (max-width: 700px) {
+  .day-view { display: block; }
+  .week-view { display: none; }
+}
+
 @media (max-width: 600px) {
   h1 { font-size: 1.5rem; }
   .who > div > span { display: none; }
@@ -516,6 +542,8 @@ tr.is-me td { background: var(--lime-soft); }
   .month > * { min-height: 58px; padding: 4px; }
   .day small { display: none; }
   .day .holiday { display: block; width: 8px; height: 8px; padding: 0; font-size: 0; }
+  .day .mark { display: block; width: 8px; height: 8px; padding: 0; font-size: 0; border-radius: 50%; border-left: 0; }
+  .day .mark-exam { background: var(--bad); } .day .mark-event { background: var(--good); } .day .mark-fee { background: #d99a12; } .day .mark-work { background: var(--ink); }
   .list > li.stack { flex-direction: column; align-items: flex-start; }
 }
 

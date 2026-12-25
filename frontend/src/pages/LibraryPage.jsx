@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import ErpLayout from '../components/ErpLayout'
-import { Badge, Empty, Load, Panel, Table, Tabs, useAction } from '../components/kit'
+import { Empty, Load, Panel, Stamp, Table, Tabs, useAction, useConfirm } from '../components/kit'
 import { formatDate, money } from '../lib/format'
 import useApi from '../lib/useApi'
 import { fetchMyBooks, issueBook, returnBook, searchLibrary } from '../services/api'
@@ -12,6 +12,9 @@ export default function LibraryPage() {
   const catalog = useApi(() => searchLibrary(query.current))
   const mine = useApi(fetchMyBooks)
   const { busy, run, banner } = useAction(() => Promise.all([catalog.reload(), mine.reload()]))
+  const [confirm, confirmDialog] = useConfirm()
+  // The catalogue rows carry no issue record, so a book you hold is matched by title.
+  const held = new Set((mine.data?.issued_books || []).filter((b) => String(b.status).toLowerCase() !== 'returned').map((b) => b.title))
 
   function search(event) {
     event.preventDefault()
@@ -31,6 +34,7 @@ export default function LibraryPage() {
         )}
       </div>
       {banner}
+      {confirmDialog}
 
       {view === 'catalog' ? (
         <Panel flush>
@@ -48,9 +52,11 @@ export default function LibraryPage() {
                   {
                     label: 'Action',
                     cell: (b) => (
-                      <button type="button" className="btn btn-small" disabled={b.available_copies < 1 || busy === `issue-${b.id}`}
-                        onClick={() => run(`issue-${b.id}`, () => issueBook(b.id))}>
-                        {b.available_copies < 1 ? 'Unavailable' : 'Borrow'}
+                      <button type="button" className="btn btn-small" disabled={held.has(b.title) || b.available_copies < 1 || busy === `issue-${b.id}`}
+                        onClick={async () => {
+                          if (await run(`issue-${b.id}`, () => issueBook(b.id), `"${b.title}" is on your shelf.`)) setView('mine')
+                        }}>
+                        {held.has(b.title) ? 'With you' : b.available_copies < 1 ? 'Unavailable' : 'Borrow'}
                       </button>
                     ),
                   },
@@ -72,12 +78,15 @@ export default function LibraryPage() {
                   { label: 'Borrowed', cell: (b) => formatDate(b.issue_date) },
                   { label: 'Due', cell: (b) => formatDate(b.due_date) },
                   { label: 'Fine', numeric: true, cell: (b) => (b.fine ? money(b.fine) : '—') },
-                  { label: 'Status', cell: (b) => <Badge tone={b.status === 'returned' || b.status === 'Returned' ? 'good' : 'plain'}>{b.status}</Badge> },
+                  { label: 'Status', cell: (b) => <Stamp tone={String(b.status).toLowerCase() === 'returned' ? 'good' : 'ink'}>{String(b.status).toLowerCase() === 'returned' ? 'Returned' : 'Borrowed'}</Stamp> },
                   {
                     label: 'Action',
                     cell: (b) => String(b.status).toLowerCase() !== 'returned' && (
                       <button type="button" className="btn btn-small" disabled={busy === `return-${b.issue_id}`}
-                        onClick={() => window.confirm(`Return "${b.title}"?`) && run(`return-${b.issue_id}`, () => returnBook(b.issue_id), 'Book returned.')}>
+                        onClick={async () => {
+                          const sure = await confirm({ title: 'Return this book?', body: b.title, confirmLabel: 'Return' })
+                          if (sure) run(`return-${b.issue_id}`, () => returnBook(b.issue_id), 'Book returned.')
+                        }}>
                         Return
                       </button>
                     ),

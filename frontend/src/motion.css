@@ -157,6 +157,10 @@
   .page { view-transition-name: page; }
   ::view-transition-group(attendance-line) { animation-duration: 0.55s; animation-timing-function: var(--snap); }
 
+  /* Switching day lays the periods in one after another. */
+  .periods li { animation: slide-right 0.35s var(--snap) calc(var(--i, 1) * 0.06s) backwards; }
+  .day-tabs button { transition: background-color 0.15s, color 0.15s, border-color 0.15s; }
+
   /* The planner: tiles flip as you drag, the bar runs to its new place, the stamp lands again. */
   .slot-tile { transition: background-color 0.12s, color 0.12s, border-color 0.12s, transform 0.18s var(--pop); }
   .slot-skipped, .slot-over { transform: translateY(2px); }

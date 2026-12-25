@@ -1,5 +1,5 @@
 import ErpLayout from '../components/ErpLayout'
-import { Badge, Empty, Load, Panel, Stats } from '../components/kit'
+import { Badge, Empty, Load, Panel, Stats, Table } from '../components/kit'
 import useApi from '../lib/useApi'
 import { fetchLeaderboard, fetchMerit } from '../services/api'
 
@@ -15,22 +15,17 @@ export default function LeaderboardPage() {
       <Panel flush>
         <Load state={board}>
           {({ leaderboard }) => (leaderboard.length ? (
-            <div className="table-scroll">
-              <table>
-                <thead><tr><th>Rank</th><th>Student</th><th>Department</th><th>Tier</th><th className="num">Points</th></tr></thead>
-                <tbody>
-                  {leaderboard.map((row) => (
-                    <tr key={row.rank}>
-                      <td><span className={`rank ${row.rank <= 3 ? 'rank-top' : ''}`}>{row.rank}</span></td>
-                      <td>{row.name}</td>
-                      <td>{row.department}</td>
-                      <td><Badge>{row.tier}</Badge></td>
-                      <td className="num">{row.points}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table
+              rows={leaderboard}
+              rowKey={(row) => row.rank}
+              columns={[
+                { label: 'Rank', cell: (row) => <span className={`rank ${row.rank <= 3 ? 'rank-top' : ''}`}>{row.rank}</span> },
+                { label: 'Student', cell: (row) => row.name },
+                { label: 'Department', cell: (row) => row.department },
+                { label: 'Tier', cell: (row) => <Badge>{row.tier}</Badge> },
+                { label: 'Points', numeric: true, cell: (row) => row.points },
+              ]}
+            />
           ) : <Empty title="No one is ranked yet" />)}
         </Load>
       </Panel>
