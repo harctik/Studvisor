@@ -51,6 +51,8 @@ const post = (url, body, params) => api.post(url, body, { params }).then((r) => 
 
 // Account
 export const loginUser = (credentials) => post("/login", credentials);
+export const fetchDemoStatus = () => get("/demo");
+export const demoLogin = () => post("/demo/login");
 export const fetchProfile = () => get("/student/me");
 
 // Attendance
@@ -163,32 +165,4 @@ export async function streamChatMessage(query, { contextPage = "dashboard", onTe
   return text;
 }
 
-// ── ADMIN PANEL ─────────────────────────────────────────────────────────────
-
-export async function fetchAdminDashboard() {
-  const response = await api.get("/admin/dashboard");
-  return response.data;
-}
-
-export async function fetchAllStudents() {
-  const response = await api.get("/admin/students");
-  return response.data;
-}
-
-export async function fetchAllFaculty() {
-  const response = await api.get("/admin/faculty");
-  return response.data;
-}
-
-export async function fetchPendingLeaves() {
-  const response = await api.get("/admin/leaves/pending");
-  return response.data;
-}
-
-export async function updateLeaveStatus(leaveId, status) {
-  const response = await api.put(`/admin/leaves/${leaveId}`, { status });
-  return response.data;
-}
-
 export default api;
-
