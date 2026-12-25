@@ -41,6 +41,7 @@ cors_origins = [origin.strip().rstrip("/") for origin in get_settings().CORS_ORI
 app.add_middleware(CORSMiddleware, allow_origins=cors_origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 # ── Database ─────────────────────────────────────────────────────────────────
+from backend.app import models  # noqa: F401  (registers every table before they are created)
 from backend.app.database import Base, engine
 
 Base.metadata.create_all(bind=engine)
