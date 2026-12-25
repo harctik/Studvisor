@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { SendHorizontal, Trash2 } from 'lucide-react'
+import { SendHorizontal, Trash2, X } from 'lucide-react'
 import {
   clearChatHistory, errorMessage, fetchChatHistory, fetchChatSuggestions, sendChatMessage,
   streamChatMessage,
@@ -11,7 +11,7 @@ const links = {
   a: ({ node, children, ...props }) => <a {...props} target="_blank" rel="noreferrer">{children}</a>,
 }
 
-export default function ChatBox({ contextPage = 'dashboard' }) {
+export default function ChatBox({ contextPage = 'dashboard', onClose }) {
   const [messages, setMessages] = useState([])
   const [suggestions, setSuggestions] = useState([])
   const [input, setInput] = useState('')
@@ -78,9 +78,16 @@ export default function ChatBox({ contextPage = 'dashboard' }) {
     <section className="chat" aria-label="Study assistant">
       <header>
         <strong>Assistant</strong>
-        <button type="button" className="icon-btn" onClick={clear} disabled={sending} aria-label="Clear chat history">
-          <Trash2 size={16} />
-        </button>
+        <span className="chat-tools">
+          <button type="button" className="icon-btn" onClick={clear} disabled={sending} aria-label="Clear chat history">
+            <Trash2 size={16} />
+          </button>
+          {onClose && (
+            <button type="button" className="icon-btn" onClick={onClose} aria-label="Close assistant">
+              <X size={18} />
+            </button>
+          )}
+        </span>
       </header>
 
       <div className="chat-log" ref={logRef} aria-live="polite">
