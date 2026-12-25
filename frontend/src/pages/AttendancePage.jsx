@@ -1,60 +1,13 @@
 import { useState } from 'react'
+import BunkSimulator from '../components/BunkSimulator'
 import ErpLayout from '../components/ErpLayout'
-import { Badge, Empty, Field, Load, Meter, Panel, Stats, Table, Tabs } from '../components/kit'
+import { Badge, Empty, Load, Meter, Panel, Stats, Table, Tabs } from '../components/kit'
 import { TARGET, standing } from '../lib/attendance'
 import { formatDate } from '../lib/format'
 import useApi from '../lib/useApi'
-import {
-  errorMessage, fetchHeatmap, fetchMissedClasses, fetchOverallAttendance, fetchSubjectAttendance,
-  simulateBunk,
-} from '../services/api'
+import { fetchHeatmap, fetchMissedClasses, fetchOverallAttendance, fetchSubjectAttendance } from '../services/api'
 
 const HEAT_LABEL = { full: 'Present all day', partial: 'Missed some classes', absent: 'Absent all day' }
-
-function Planner({ subjects }) {
-  const [subjectId, setSubjectId] = useState(subjects[0]?.subject_id ?? '')
-  const [count, setCount] = useState(2)
-  const [result, setResult] = useState(null)
-  const [problem, setProblem] = useState(null)
-
-  async function check(event) {
-    event.preventDefault()
-    setProblem(null)
-    try {
-      setResult(await simulateBunk(Number(count), Number(subjectId)))
-    } catch (error) {
-      setResult(null)
-      setProblem(errorMessage(error))
-    }
-  }
-
-  const edit = (setter) => (event) => {
-    setter(event.target.value)
-    setResult(null)
-  }
-
-  return (
-    <form className="form" onSubmit={check}>
-      <div className="form-grid">
-        <Field label="Subject">
-          <select value={subjectId} onChange={edit(setSubjectId)}>
-            {subjects.map((s) => <option key={s.subject_id} value={s.subject_id}>{s.subject}</option>)}
-          </select>
-        </Field>
-        <Field label="Classes you would miss">
-          <input type="number" min="1" max="30" value={count} onChange={edit(setCount)} required />
-        </Field>
-      </div>
-      <div className="form-actions"><button type="submit" className="btn btn-primary">Check</button></div>
-      {problem && <p className="notice notice-bad" role="alert">{problem}</p>}
-      {result && (
-        <p className={`notice ${result.simulated_pct >= TARGET ? 'notice-good' : 'notice-bad'}`} role="status">
-          Your attendance would go from {result.current_pct}% to {result.simulated_pct}% ({result.simulated_present} of {result.simulated_total} classes).
-        </p>
-      )}
-    </form>
-  )
-}
 
 export default function AttendancePage() {
   const [view, setView] = useState('subjects')
@@ -74,7 +27,12 @@ export default function AttendancePage() {
               { label: 'Attended', value: present },
               { label: 'Missed', value: absent },
             ]} />
-            {total > 0 && <p className="meta">{standing(present, total)}</p>}
+            {total > 0 && (
+              <div className="overall">
+                <Meter percent={percentage} target={TARGET} name="attendance-line" label="Overall attendance" />
+                <p className="meta">{standing(present, total)}</p>
+              </div>
+            )}
           </>
         )}
       </Load>
@@ -98,7 +56,11 @@ export default function AttendancePage() {
                   ]}
                 />
               </Panel>
-              {list.length > 0 && <Panel title="What if I miss a few classes?"><Planner subjects={list} /></Panel>}
+              {list.length > 0 && (
+                <Panel title="What if I skip a few classes?">
+                  <BunkSimulator subjects={list} overall={overall.data} />
+                </Panel>
+              )}
             </>
           )}
         </Load>

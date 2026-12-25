@@ -61,11 +61,6 @@ export const fetchSubjectAttendance = () => get("/attendance/subject-wise");
 export const fetchMissedClasses = () => get("/attendance/missed-classes");
 export const fetchBunkAlerts = () => get("/attendance/bunk-alerts");
 export const fetchHeatmap = () => get("/attendance/heatmap");
-export const simulateBunk = (missCount = 1, subjectId = null) =>
-  get("/attendance/simulate-bunk", {
-    miss_count: missCount,
-    ...(subjectId ? { subject_id: subjectId } : {}),
-  });
 
 // Academics
 export const fetchMarks = () => get("/marks/");
