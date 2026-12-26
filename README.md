@@ -6,6 +6,8 @@ Studvisor is a college management app. It has a FastAPI backend with APIs for st
 
 The web app covers attendance, timetable, exams, results, GPA, assignments, leave, fees, notes, library, placement, complaints, events, polls, a leaderboard and an anonymous campus wall. Faculty and admin features are available through the API only.
 
+**Live demo mode.** With `PUBLIC_DEMO=true` the sign-in screen has a one-click button that opens the sample student's account. The sample data is erased and rebuilt every `DEMO_RESET_HOURS` (6 by default), so anything entered there is temporary. Self-registration is closed unless `ALLOW_REGISTRATION=true`. The sample data is fictional: names, companies and figures are invented, and dates are generated relative to today so every screen has something current to show.
+
 ## Screenshots
 
 These show the local app with seeded sample data.
@@ -38,13 +40,6 @@ These show the local app with seeded sample data.
 - The WebSocket at `/ws/{uid}` expects `{"type": "auth", "token": "..."}` as its first message. The token must be a student access token for that ID.
 - POST, PUT, PATCH and DELETE requests are written to an audit log in the database, apart from some chat routes. Entries for anonymous wall routes leave out the sender and IP address.
 - Wall posts are not returned with an author. The database stores a shortened HMAC of the student ID, keyed with a salt that changes daily, instead of the ID. The web server's own access log can still record IP addresses, so this does not hide a poster from whoever runs the server.
-
-Known gaps, to deal with before using this with real students:
-
-- Anyone who can reach the API can register a student account.
-- Calendar, exams, announcements, events, polls, lost and found, library catalog, placement drives, clubs, transport routes and scholarships can be read without signing in.
-- The faculty plagiarism check and exam readiness AI endpoints do not check that the faculty member teaches the subject.
-- A default rate limit is configured in `backend/main.py`, but the middleware that applies it is not added. Do not rely on rate limiting.
 
 ## Project layout
 
@@ -120,7 +115,28 @@ pytest tests/ -v
 ruff check backend/
 ```
 
+Browser tests (Playwright, at 1440 and 390 px wide) sign in through the demo button and check the main screens for console errors and horizontal overflow, the skip planner by keyboard, a poll vote across a reload, the confirm dialog's focus handling and the reduced-motion setting. Start the API with `PUBLIC_DEMO=true` and raised request limits (`RATE_LIMIT_DEFAULT=5000/minute`, `RATE_LIMIT_LOGIN=1000/minute`), build the web app with `VITE_API_BASE_URL` pointing at it, then:
+
+```bash
+cd frontend
+npm ci
+npx playwright install chromium
+npx playwright test
+```
+
+CI runs the same suite in Chromium only. Firefox and WebKit have not been run.
+
 Ruff is not listed in `requirements.txt`, so install it with `pip install ruff`. Its settings are in `pyproject.toml`. The CI workflow in `.github/workflows/ci.yml` runs lint and tests, then builds the backend Docker image and checks `/health`.
+
+## Hosting
+
+The web app is static files and the API is one process, so they can be hosted separately.
+
+- **Web app:** build with `VITE_API_BASE_URL` set to the public address of the API (it is read at build time). Serve `frontend/dist` with any static host. `frontend/vercel.json` already rewrites every path to `index.html`; other hosts need the same rule.
+- **API:** `Dockerfile` builds it. Set `SECRET_KEY`, `DATABASE_URL` (a Postgres address; `postgres://` is accepted), `CORS_ORIGINS` (the web app's address) and, for a demo, `PUBLIC_DEMO=true`. Behind a reverse proxy, set `TRUSTED_PROXY_HOPS` so request limits apply to each visitor.
+- **Database:** SQLite is only for local work. Use a hosted Postgres database for anything that has to outlive a restart.
+
+`.env.example` lists every setting.
 
 ## Docker Compose
 
