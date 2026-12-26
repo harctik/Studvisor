@@ -73,7 +73,7 @@ export default function LeavePage() {
                 { label: 'Type', cell: (l) => l.type },
                 { label: 'Dates', cell: (l) => (l.from === l.to ? formatDate(l.from) : `${formatDate(l.from)} to ${formatDate(l.to)}`) },
                 { label: 'Reason', cell: (l) => l.reason },
-                { label: 'Status', cell: (l) => <Stamp tone={TONE[l.status]}>{l.status}</Stamp> },
+                { label: 'Status', cell: (l) => <Stamp tone={TONE[l.status]} className="stamp-quiet">{l.status}</Stamp> },
                 {
                   label: 'Action',
                   cell: (l) => l.status === 'Pending' && (

@@ -78,7 +78,7 @@ export default function LibraryPage() {
                   { label: 'Borrowed', cell: (b) => formatDate(b.issue_date) },
                   { label: 'Due', cell: (b) => formatDate(b.due_date) },
                   { label: 'Fine', numeric: true, cell: (b) => (b.fine ? money(b.fine) : '—') },
-                  { label: 'Status', cell: (b) => <Stamp tone={String(b.status).toLowerCase() === 'returned' ? 'good' : 'ink'}>{String(b.status).toLowerCase() === 'returned' ? 'Returned' : 'Borrowed'}</Stamp> },
+                  { label: 'Status', cell: (b) => <Stamp tone={String(b.status).toLowerCase() === 'returned' ? 'good' : 'ink'} className="stamp-quiet">{String(b.status).toLowerCase() === 'returned' ? 'Returned' : 'Borrowed'}</Stamp> },
                   {
                     label: 'Action',
                     cell: (b) => String(b.status).toLowerCase() !== 'returned' && (

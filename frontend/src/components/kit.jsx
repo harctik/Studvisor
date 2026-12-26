@@ -158,7 +158,10 @@ export function Dialog({ title, onClose, children }) {
 
   useEffect(() => {
     const dialog = ref.current
+    const opener = document.activeElement
     if (dialog && !dialog.open) dialog.showModal()
+    // The dialog is removed rather than closed, so hand focus back to what opened it.
+    return () => { if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true }) }
   }, [])
 
   const finish = useCallback(() => {

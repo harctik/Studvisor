@@ -77,10 +77,18 @@ test('the confirm dialog traps focus and closes on Escape', async ({ page }) => 
   await apply.first().click()
   const dialog = page.locator('dialog[open]')
   await expect(dialog).toBeVisible()
-  for (let i = 0; i < 6; i += 1) await page.keyboard.press('Tab')
-  expect(await page.evaluate(() => Boolean(document.activeElement?.closest('dialog')))).toBe(true)
+  // Focus may only be in the dialog or in the browser's own controls, never on the page behind it.
+  for (let i = 0; i < 6; i += 1) {
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => {
+      const active = document.activeElement
+      return active === document.body || Boolean(active?.closest('dialog'))
+    })).toBe(true)
+  }
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
+  // Focus goes back to the button that opened it.
+  await expect(page.getByRole('button', { name: 'Apply', exact: true }).first()).toBeFocused()
 })
 
 test('reduced motion leaves no running animations', async ({ page }) => {
