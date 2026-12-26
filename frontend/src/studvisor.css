@@ -50,7 +50,8 @@ button:disabled { cursor: default; opacity: 0.55; }
 /* ---------- shell ---------- */
 
 .app { min-height: 100vh; }
-.app-body { margin-left: var(--sidebar); min-width: 0; }
+/* Stamps waiting to be revealed sit scaled up; clip them so they cannot widen the page. */
+.app-body { margin-left: var(--sidebar); min-width: 0; overflow-x: clip; }
 .offline { margin: 12px 32px 0; padding: 10px 14px; border-radius: 10px; background: var(--warn-soft); color: var(--warn); font-size: 0.9rem; font-weight: 500; }
 
 .sidebar {
