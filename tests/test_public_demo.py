@@ -92,3 +92,33 @@ def test_every_route_has_a_default_limit(make, monkeypatch):
     codes = [client.get("/demo").status_code for _ in range(4)]
     limiter.reset()
     assert codes == [200, 200, 429, 429]
+
+
+def test_demo_visitors_do_not_see_each_others_chat(make, demo_on):
+    limiter.reset()
+    client = TestClient(app)
+    token = client.post("/demo/login").json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.post("/chat/", json={"query": "what is my attendance"}, headers=headers).status_code == 200
+    assert client.get("/chat/history", headers=headers).json()["messages"] == []
+    limiter.reset()
+
+
+def test_chat_history_is_kept_outside_the_demo(make, monkeypatch):
+    limiter.reset()
+    monkeypatch.setattr(get_settings(), "PUBLIC_DEMO", False)
+    with make() as db:
+        db.add(Student(username="kept", email="kept@example.com", hashed_password="x", full_name="Kept"))
+        db.commit()
+    from backend.core.security import get_current_student
+    with make() as db:
+        student = db.query(Student).filter_by(username="kept").one()
+        student_id = student.id
+    app.dependency_overrides[get_current_student] = lambda: type("S", (), {"id": student_id})()
+    try:
+        client = TestClient(app)
+        client.post("/chat/", json={"query": "what is my attendance"})
+        assert len(client.get("/chat/history").json()["messages"]) == 1
+    finally:
+        app.dependency_overrides.pop(get_current_student, None)
+        limiter.reset()

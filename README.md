@@ -26,7 +26,7 @@ These show the local app with seeded sample data.
 
 **Risk scoring.** `backend/services/predictive_service.py` uses fixed rules, not a trained model. The dropout-risk score runs from 0 to 1 and looks at the change in attendance, assignment submissions, unpaid fees and overall attendance. It also lists the signals behind the score.
 
-**Chat.** The web chat uses a rule-based chatbot. The separate `/v2/ai` endpoints can add database records to a prompt and send it to Anthropic's API when `ANTHROPIC_API_KEY` is set. The model ID is fixed in `backend/services/ai_service.py` (`claude-3-sonnet-20240229`), and I have not checked that the API still accepts it. Without a key, or if the request fails, the non-streaming call tries a local Ollama server and then returns a placeholder reply. The streaming call returns a placeholder reply when there is no key.
+**Chat.** The web chat uses a rule-based chatbot. The separate `/v2/ai` endpoints can add database records to a prompt and send it to Anthropic's API when `ANTHROPIC_API_KEY` is set. The model ID is fixed in `backend/services/ai_service.py` (`claude-3-sonnet-20240229`). Confirm that the provider still serves that model before relying on these endpoints. Without a key, or if the request fails, the non-streaming call tries a local Ollama server and then returns a placeholder reply. The streaming call returns a placeholder reply when there is no key.
 
 **Fees.** There is no payment gateway. `POST /fees/pay` only records a payment claim as pending. The fee balance changes when an admin approves the claim through `/fees/admin/claims/{id}/approve`. Admins can also reject it. The web app shows fees but has no screen for sending or reviewing claims.
 

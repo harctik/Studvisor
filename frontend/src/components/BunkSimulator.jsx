@@ -99,7 +99,7 @@ export default function BunkSimulator({ subjects, overall }) {
             </span>
           )
         })}
-        <span className="bunk-limit" style={{ '--at': limit / SLOTS }} aria-hidden="true">
+        <span className="bunk-limit" style={{ '--at': limit / SLOTS, '--nudge': limit === SLOTS ? '3px' : limit === 0 ? '-3px' : '0px' }} aria-hidden="true">
           <b>{limit === 0 ? 'No spare classes' : `Limit: ${limit}`}</b>
         </span>
       </div>

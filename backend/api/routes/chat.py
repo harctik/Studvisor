@@ -10,10 +10,20 @@ from sqlalchemy.orm import Session
 from backend.app.chatbot import detect_emotion, process_chat
 from backend.app.database import get_db
 from backend.app.models import ChatHistory
+from backend.core.config import get_settings
 from backend.core.ratelimit import chat_limit, limiter
 from backend.core.security import get_current_student
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
+
+
+def remember(db: Session, student, data, response: str) -> None:
+    """Keep the exchange in the student's history. On the public demo every visitor
+    is the same student, so nothing is kept and one visitor's questions are never shown to the next."""
+    if get_settings().PUBLIC_DEMO:
+        return
+    db.add(ChatHistory(student_id=student.id, query=data.query, response=response, context_page=data.context_page))
+    db.commit()
 
 
 class ChatInput(BaseModel):
@@ -26,10 +36,7 @@ class ChatInput(BaseModel):
 def chat(data: ChatInput, request: Request, student=Depends(get_current_student), db: Session = Depends(get_db)):
     """Answer a question from the student's records."""
     response = process_chat(db, student, data.query)
-    # Save to history
-    db.add(ChatHistory(student_id=student.id, query=data.query, response=response,
-                       context_page=data.context_page))
-    db.commit()
+    remember(db, student, data, response)
     return {"response": response, "emotion": detect_emotion(data.query)}
 
 
@@ -38,9 +45,7 @@ def chat(data: ChatInput, request: Request, student=Depends(get_current_student)
 async def chat_stream(data: ChatInput, request: Request, student=Depends(get_current_student), db: Session = Depends(get_db)):
     """The same reply as server-sent events."""
     response = process_chat(db, student, data.query)
-    db.add(ChatHistory(student_id=student.id, query=data.query, response=response,
-                       context_page=data.context_page))
-    db.commit()
+    remember(db, student, data, response)
 
     def generate():
         # One event per line. Joining the tokens gives back the reply exactly,
@@ -55,6 +60,8 @@ async def chat_stream(data: ChatInput, request: Request, student=Depends(get_cur
 @router.get("/history")
 def history(student=Depends(get_current_student), db: Session = Depends(get_db)):
     """Last 50 chat messages for this student."""
+    if get_settings().PUBLIC_DEMO:
+        return {"messages": []}
     msgs = db.query(ChatHistory).filter(
         ChatHistory.student_id == student.id
     ).order_by(ChatHistory.created_at.desc()).limit(50).all()
