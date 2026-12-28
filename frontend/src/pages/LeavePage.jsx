@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import ErpLayout from '../components/ErpLayout'
-import { Badge, Empty, Field, Load, Panel, Stats, Table, useAction } from '../components/kit'
+import { Empty, Field, Load, Panel, Stamp, Stats, Table, useAction, useConfirm } from '../components/kit'
 import { formatDate, toISODate } from '../lib/format'
 import useApi from '../lib/useApi'
 import { applyLeaveRequest, fetchLeaveBalance, fetchLeaveRequests, withdrawLeaveRequest } from '../services/api'
@@ -14,6 +14,7 @@ export default function LeavePage() {
   const balance = useApi(fetchLeaveBalance)
   const { busy, run, banner } = useAction(() => Promise.all([requests.reload(), balance.reload()]))
   const [form, setForm] = useState(blank)
+  const [confirm, confirmDialog] = useConfirm()
   const [problem, setProblem] = useState(null)
 
   const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }))
@@ -40,6 +41,7 @@ export default function LeavePage() {
       </Load>
 
       {banner}
+      {confirmDialog}
 
       <Panel title="New request">
         <form className="form" onSubmit={submit}>
@@ -71,12 +73,15 @@ export default function LeavePage() {
                 { label: 'Type', cell: (l) => l.type },
                 { label: 'Dates', cell: (l) => (l.from === l.to ? formatDate(l.from) : `${formatDate(l.from)} to ${formatDate(l.to)}`) },
                 { label: 'Reason', cell: (l) => l.reason },
-                { label: 'Status', cell: (l) => <Badge tone={TONE[l.status]}>{l.status}</Badge> },
+                { label: 'Status', cell: (l) => <Stamp tone={TONE[l.status]} className="stamp-quiet">{l.status}</Stamp> },
                 {
                   label: 'Action',
                   cell: (l) => l.status === 'Pending' && (
                     <button type="button" className="btn btn-small" disabled={busy === l.id}
-                      onClick={() => window.confirm('Withdraw this request?') && run(l.id, () => withdrawLeaveRequest(l.id), 'Request withdrawn.')}>
+                      onClick={async () => {
+                        const sure = await confirm({ title: 'Withdraw this request?', body: `${l.type}, ${formatDate(l.from)}`, confirmLabel: 'Withdraw', cancelLabel: 'Keep it' })
+                        if (sure) run(l.id, () => withdrawLeaveRequest(l.id), 'Request withdrawn.')
+                      }}>
                       Withdraw
                     </button>
                   ),

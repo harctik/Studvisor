@@ -5,6 +5,10 @@ import pytest
 # Force SQLite for tests
 os.environ["DATABASE_URL"] = "sqlite:///./test_studvisor.db"
 os.environ["SECRET_KEY"] = "test-secret-key-for-ci"
+# The suite signs in far more often than a person would; limits have their own test
+os.environ["RATE_LIMIT_DEFAULT"] = "10000/minute"
+os.environ["RATE_LIMIT_LOGIN"] = "10000/minute"
+os.environ["ALLOW_REGISTRATION"] = "true"
 
 from backend.app.database import Base, engine
 

@@ -143,3 +143,12 @@ def get_current_faculty(payload: dict = Depends(require_faculty), db: Session = 
 def get_current_user(payload: dict = Depends(_extract_payload)):
     """Returns the raw payload for routes that only need basic identity."""
     return payload
+
+def get_optional_student_id(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(HTTPBearer(auto_error=False)),
+) -> Optional[int]:
+    """For public lists that add the caller's own state when a student is signed in."""
+    payload = decode_token(credentials.credentials) if credentials else None
+    if payload and payload.get("type") == "access" and payload.get("role") == "student":
+        return payload.get("entity_id")
+    return None

@@ -1,22 +1,15 @@
-FROM python:3.11-slim
+# Same image as the Dockerfile at the repository root. Build it with the repository root as
+# the context, for example: docker build -f backend/Dockerfile .
+FROM python:3.13-slim
 
 WORKDIR /app
-
-# Install system dependencies for psycopg2
-RUN apt-get update && apt-get install -y \
-    build-essential \
-    libpq-dev \
-    && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-# Set environment variables
 ENV PYTHONPATH=/app
-ENV PORT=8000
 
-EXPOSE 8000
-
-CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Most hosts say which port to use in PORT
+CMD ["sh", "-c", "exec uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

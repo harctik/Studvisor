@@ -1,10 +1,11 @@
-"""Placement, Courses, Internships, Campus Modules, WebSocket, Streaming Chat, Export, Admin Analytics."""
+"""Placement, Courses, Internships, Campus Modules, WebSocket, Export, Admin Analytics."""
 import asyncio
 import csv
 import io
 import json
 import logging
-from typing import Dict, List
+from datetime import date
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
@@ -20,17 +21,26 @@ from backend.app.models import (
     PlacementDrive,
     Subject,
 )
-from backend.core.security import decode_token, get_current_student, get_current_user, require_role
+from backend.core.security import decode_token, get_current_student, get_optional_student_id, require_role
+from backend.services.gpa_service import gpa_service
 
 logger = logging.getLogger("Studvisor.routes")
 
 # ─── PLACEMENT ───────────────────────────────────────────────────────────────
 placement_router = APIRouter(prefix="/placement", tags=["Placement"])
 
+def _closed(drive) -> bool:
+    last = drive.last_date_apply or drive.drive_date
+    return drive.status != "Open" or bool(last and last < date.today().isoformat())
+
+
 @placement_router.get("/drives")
-def list_drives(db: Session = Depends(get_db)):
-    drives = db.query(PlacementDrive).filter(PlacementDrive.status == "Open").all()
-    return {"drives": [{"id": d.id, "company": d.company_name, "role": d.role_title, "package": d.package_lpa, "min_cgpa": d.eligibility_cgpa, "date": d.drive_date} for d in drives]}
+def list_drives(student_id: Optional[int] = Depends(get_optional_student_id), db: Session = Depends(get_db)):
+    applied = {}
+    if student_id:
+        applied = {a.drive_id: a.status for a in db.query(PlacementApplication).filter(PlacementApplication.student_id == student_id).all()}
+    drives = db.query(PlacementDrive).order_by(PlacementDrive.drive_date).all()
+    return {"drives": [{"id": d.id, "company": d.company_name, "role": d.role_title, "package": d.package_lpa, "min_cgpa": d.eligibility_cgpa, "date": d.drive_date, "apply_by": d.last_date_apply, "description": d.description, "closed": _closed(d), "application_status": applied.get(d.id)} for d in drives]}
 
 @placement_router.post("/apply/{drive_id}")
 def apply(drive_id: int, student=Depends(get_current_student), db: Session = Depends(get_db)):
@@ -38,6 +48,11 @@ def apply(drive_id: int, student=Depends(get_current_student), db: Session = Dep
     if not drive: raise HTTPException(404, "Drive not found")
     if db.query(PlacementApplication).filter(PlacementApplication.drive_id == drive_id, PlacementApplication.student_id == student.id).first():
         raise HTTPException(400, "Already applied")
+    if _closed(drive):
+        raise HTTPException(400, "Applications for this drive are closed")
+    cgpa = gpa_service.get_cgpa(db, student.id)["cgpa"]
+    if cgpa and drive.eligibility_cgpa and cgpa < drive.eligibility_cgpa:
+        raise HTTPException(400, f"This drive needs a CGPA of {drive.eligibility_cgpa}; yours is {cgpa}")
     db.add(PlacementApplication(drive_id=drive_id, student_id=student.id))
     db.commit()
     return {"message": f"Applied to {drive.company_name}"}
@@ -48,7 +63,7 @@ def my_apps(student=Depends(get_current_student), db: Session = Depends(get_db))
     result = []
     for a in apps:
         d = db.query(PlacementDrive).filter(PlacementDrive.id == a.drive_id).first()
-        result.append({"company": d.company_name if d else "?", "role": d.role_title if d else "?", "status": a.status})
+        result.append({"drive_id": a.drive_id, "company": d.company_name if d else "?", "role": d.role_title if d else "?", "status": a.status})
     return {"applications": result}
 
 # ─── COURSES ─────────────────────────────────────────────────────────────────
@@ -64,7 +79,12 @@ def available(student=Depends(get_current_student), db: Session = Depends(get_db
 def enroll(subject_id: int, student=Depends(get_current_student), db: Session = Depends(get_db)):
     subj = db.query(Subject).filter(Subject.id == subject_id).first()
     if not subj: raise HTTPException(404, "Subject not found")
-    db.add(CourseEnrollment(student_id=student.id, subject_id=subject_id, semester=student.semester, academic_year="2025-2026"))
+    if db.query(CourseEnrollment).filter(CourseEnrollment.student_id == student.id, CourseEnrollment.subject_id == subject_id, CourseEnrollment.status == "Enrolled").first():
+        raise HTTPException(400, "Already enrolled")
+    # The academic year starts in June
+    today = date.today()
+    start = today.year if today.month >= 6 else today.year - 1
+    db.add(CourseEnrollment(student_id=student.id, subject_id=subject_id, semester=student.semester, academic_year=f"{start}-{start + 1}"))
     db.commit()
     return {"message": f"Enrolled in {subj.name}"}
 
@@ -155,17 +175,6 @@ async def ws_endpoint(ws: WebSocket, uid: int):
         pass
     finally:
         manager.disconnect(ws, uid)
-
-# ─── CHAT STREAM ─────────────────────────────────────────────────────────────
-chat_stream_router = APIRouter(prefix="/chat-stream", tags=["AI Stream"])
-
-@chat_stream_router.post("/")
-async def stream_chat(query: str = "", _=Depends(get_current_user)):
-    async def gen():
-        for word in f"AI response to: {query}".split():
-            yield f"data: {json.dumps({'token': word + ' '})}\n\n"
-            await asyncio.sleep(0.04)
-    return StreamingResponse(gen(), media_type="text/event-stream")
 
 # ─── EXPORT ──────────────────────────────────────────────────────────────────
 export_router = APIRouter(prefix="/export", tags=["Export"])

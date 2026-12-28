@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { TLink } from '../components/Nav'
 import ErpLayout from '../components/ErpLayout'
 import { Badge, Empty, Load, Meter, Panel } from '../components/kit'
 import { TARGET, standing } from '../lib/attendance'
@@ -11,10 +11,10 @@ import {
 
 function SideLink({ to, label, state, value }) {
   return (
-    <Link to={to}>
+    <TLink to={to}>
       <span>{label}</span>
       <strong>{state.data ? value(state.data) : '—'}</strong>
-    </Link>
+    </TLink>
   )
 }
 
@@ -39,7 +39,7 @@ export default function DashboardPage() {
             <div>
               <p className="hero-label">Overall attendance</p>
               <p className="hero-figure">{total ? `${percentage}%` : '—'}</p>
-              {total > 0 && <Meter percent={percentage} target={TARGET} />}
+              {total > 0 && <Meter percent={percentage} target={TARGET} name="attendance-line" label="Overall attendance" />}
               <p className="hero-note">
                 {total > 0 && `${present} of ${total} classes. `}
                 {standing(present, total)}
@@ -55,7 +55,7 @@ export default function DashboardPage() {
       </Load>
 
       <div className="split">
-        <Panel title={`${weekday}'s classes`} action={<Link to="/timetable">Full timetable</Link>}>
+        <Panel title={`${weekday}'s classes`} action={<TLink to="/timetable">Full timetable</TLink>}>
           <Load state={timetable}>
             {({ timetable: slots }) => {
               const today = slots.filter((s) => s.day === weekday).sort((a, b) => a.hour - b.hour)
@@ -77,7 +77,7 @@ export default function DashboardPage() {
           </Load>
         </Panel>
 
-        <Panel title="Subjects to watch" action={<Link to="/attendance">All subjects</Link>}>
+        <Panel title="Subjects to watch" action={<TLink to="/attendance">All subjects</TLink>}>
           <Load state={alerts}>
             {({ alerts: list }) => (list.length ? (
               <ul className="list">
@@ -92,7 +92,7 @@ export default function DashboardPage() {
           </Load>
         </Panel>
 
-        <Panel title="Coming exams" action={<Link to="/exams">All exams</Link>}>
+        <Panel title="Coming exams" action={<TLink to="/exams">All exams</TLink>}>
           <Load state={exams}>
             {({ exams: list }) => {
               const coming = list.filter((e) => daysUntil(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4)
@@ -114,7 +114,7 @@ export default function DashboardPage() {
           </Load>
         </Panel>
 
-        <Panel title="Announcements" action={<Link to="/announcements">All announcements</Link>}>
+        <Panel title="Announcements" action={<TLink to="/announcements">All announcements</TLink>}>
           <Load state={announcements}>
             {({ announcements: list }) => (list.length ? (
               <ul className="list">

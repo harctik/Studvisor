@@ -16,10 +16,15 @@ class Settings(BaseSettings):
     DEBUG: bool = False
     DEMO_LOGIN: bool = False  # test-only admin/admin sign-in, this computer only
 
+    # ── Public demo ──────────────────────────────────────────────────────
+    PUBLIC_DEMO: bool = False  # one-click sign-in to sample data, which is erased on a schedule
+    DEMO_RESET_HOURS: int = 6
+    ALLOW_REGISTRATION: bool = False
+
     # ── Database ─────────────────────────────────────────────────────────
     DATABASE_URL: str = "sqlite:///./studvisor.db"
-    DB_POOL_SIZE: int = 20
-    DB_MAX_OVERFLOW: int = 10
+    DB_POOL_SIZE: int = 5
+    DB_MAX_OVERFLOW: int = 5
     DB_ECHO: bool = False
 
     # ── Auth ─────────────────────────────────────────────────────────────
@@ -33,6 +38,7 @@ class Settings(BaseSettings):
     RATE_LIMIT_LOGIN: str = "10/minute"
     RATE_LIMIT_CHAT: str = "30/minute"
     RATE_LIMIT_PAYMENT: str = "5/minute"
+    TRUSTED_PROXY_HOPS: int = 0  # reverse proxies in front of the app
 
     # ── AI ───────────────────────────────────────────────────────────────
     AI_PROVIDER: str = "ollama"  # ollama | anthropic | openai
@@ -77,6 +83,7 @@ class Settings(BaseSettings):
         env_file = ".env"
         env_file_encoding = "utf-8"
         case_sensitive = True
+        extra = "ignore"  # .env also holds values the seed script reads
 
 
 @lru_cache()

@@ -14,6 +14,9 @@ RUN npm ci --no-audit
 
 # Copy source and build
 COPY frontend/ .
+# The address of the API as the visitor's browser reaches it
+ARG VITE_API_BASE_URL=http://localhost:8000
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 RUN npm run build
 
 # ── Stage 2: Serve ───────────────────────────────────────────────────────────

@@ -1,50 +1,58 @@
-"""Chat routes — wired to the AI chatbot engine with history and streaming."""
-import asyncio
+"""Chat routes: replies from the student's records, with history and streaming."""
 import json
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.app.chatbot import detect_emotion, process_chat
 from backend.app.database import get_db
 from backend.app.models import ChatHistory
+from backend.core.config import get_settings
+from backend.core.ratelimit import chat_limit, limiter
 from backend.core.security import get_current_student
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
 
+def remember(db: Session, student, data, response: str) -> None:
+    """Keep the exchange in the student's history. On the public demo every visitor
+    is the same student, so nothing is kept and one visitor's questions are never shown to the next."""
+    if get_settings().PUBLIC_DEMO:
+        return
+    db.add(ChatHistory(student_id=student.id, query=data.query, response=response, context_page=data.context_page))
+    db.commit()
+
+
 class ChatInput(BaseModel):
-    query: str
-    context_page: Optional[str] = None
+    query: str = Field(min_length=1, max_length=2000)
+    context_page: Optional[str] = Field(default=None, max_length=40)
 
 
 @router.post("/")
-def chat(data: ChatInput, student=Depends(get_current_student), db: Session = Depends(get_db)):
-    """Process a chat message through the deterministic AI engine."""
+@limiter.limit(chat_limit)
+def chat(data: ChatInput, request: Request, student=Depends(get_current_student), db: Session = Depends(get_db)):
+    """Answer a question from the student's records."""
     response = process_chat(db, student, data.query)
-    # Save to history
-    db.add(ChatHistory(student_id=student.id, query=data.query, response=response,
-                       context_page=data.context_page))
-    db.commit()
+    remember(db, student, data, response)
     return {"response": response, "emotion": detect_emotion(data.query)}
 
 
 @router.post("/stream")
-async def chat_stream(data: ChatInput, student=Depends(get_current_student), db: Session = Depends(get_db)):
-    """SSE streaming — sends the AI response word-by-word for typewriter effect."""
+@limiter.limit(chat_limit)
+async def chat_stream(data: ChatInput, request: Request, student=Depends(get_current_student), db: Session = Depends(get_db)):
+    """The same reply as server-sent events."""
     response = process_chat(db, student, data.query)
-    db.add(ChatHistory(student_id=student.id, query=data.query, response=response,
-                       context_page=data.context_page))
-    db.commit()
+    remember(db, student, data, response)
 
-    async def generate():
-        words = response.split()
-        for i, word in enumerate(words):
-            yield f"data: {json.dumps({'token': word + ' ', 'done': i == len(words) - 1})}\n\n"
-            await asyncio.sleep(0.03)
+    def generate():
+        # One event per line. Joining the tokens gives back the reply exactly,
+        # so Markdown tables and lists survive.
+        lines = response.splitlines(keepends=True) or [""]
+        for i, line in enumerate(lines):
+            yield f"data: {json.dumps({'token': line, 'done': i == len(lines) - 1})}\n\n"
 
     return StreamingResponse(generate(), media_type="text/event-stream")
 
@@ -52,6 +60,8 @@ async def chat_stream(data: ChatInput, student=Depends(get_current_student), db:
 @router.get("/history")
 def history(student=Depends(get_current_student), db: Session = Depends(get_db)):
     """Last 50 chat messages for this student."""
+    if get_settings().PUBLIC_DEMO:
+        return {"messages": []}
     msgs = db.query(ChatHistory).filter(
         ChatHistory.student_id == student.id
     ).order_by(ChatHistory.created_at.desc()).limit(50).all()

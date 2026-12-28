@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import ErpLayout from '../components/ErpLayout'
-import { Badge, Empty, Load, Tabs, useAction } from '../components/kit'
+import { Badge, Empty, Load, Stamp, Tabs, useAction, useConfirm } from '../components/kit'
 import { daysUntil, formatDate, plural } from '../lib/format'
 import useApi from '../lib/useApi'
 import { fetchAssignments, submitAssignment } from '../services/api'
 
 function due(assignment) {
-  if (assignment.submitted) return <Badge tone="good">Submitted</Badge>
+  if (assignment.submitted) return <Stamp tone="good">Submitted</Stamp>
   const days = daysUntil(assignment.due_date)
   if (days === null) return <Badge>No due date</Badge>
   if (days < 0) return <Badge tone="bad">Overdue by {plural(-days, 'day')}</Badge>
@@ -18,10 +18,15 @@ export default function AssignmentsPage() {
   const state = useApi(fetchAssignments)
   const { busy, run, banner } = useAction(state.reload)
   const [view, setView] = useState('open')
+  const [confirm, confirmDialog] = useConfirm()
 
   // This records the submission only; the server has no file upload.
-  function markSubmitted(assignment) {
-    const sure = window.confirm(`Mark "${assignment.title}" as submitted? No file is uploaded from here, and this can't be undone.`)
+  async function markSubmitted(assignment) {
+    const sure = await confirm({
+      title: 'Mark as submitted?',
+      body: `${assignment.title}\nNo file is uploaded from here, and this can't be undone.`,
+      confirmLabel: 'Mark as submitted',
+    })
     if (sure) run(assignment.id, () => submitAssignment(assignment.id), 'Marked as submitted.')
   }
 
@@ -29,6 +34,7 @@ export default function AssignmentsPage() {
     <ErpLayout title="Assignments" subtitle="Hand your work to your lecturer, then record it here.">
       <Tabs label="Filter assignments" value={view} onChange={setView} tabs={[['open', 'To submit'], ['done', 'Submitted']]} />
       {banner}
+      {confirmDialog}
       <Load state={state}>
         {({ assignments }) => {
           const list = assignments
